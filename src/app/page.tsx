@@ -25,7 +25,7 @@ export default function Home() {
     {
       name: "Mazda RX-7 FD3S Rotary",
       hp: "400 HP",
-      price: "AED310/hr",
+      price: "AEDls310/hr",
       tag: "LIGHTWEIGHT",
     },
   ];
