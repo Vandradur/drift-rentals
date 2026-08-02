@@ -11,25 +11,30 @@ export type ActionState =
   | "right"
   | "burnout"
   | "forward"
-  | "backward";
+  | "backward"
+  | "drive_left"
+  | "drive_right"
+  | "reverse_left"
+  | "reverse_right";
 
 interface DriftCarProps {
   actionState: ActionState;
+  onCollide?: () => void;
 }
 
-// Defining Boundary Limits for the Canvas Arena
 const BOUNDS = {
-  minX: -2.5,
-  maxX: 2.5,
-  minZ: -2.0,
-  maxZ: 2.0,
+  minX: -2.4,
+  maxX: 2.4,
+  minZ: -1.9,
+  maxZ: 1.9,
 };
 
-export function DriftCar({ actionState }: DriftCarProps) {
+export function DriftCar({ actionState, onCollide }: DriftCarProps) {
   const carGroupRef = useRef<THREE.Group>(null!);
-
-  // Speed and Movement Variables
   const currentSpeed = useRef(0);
+  const currentYaw = useRef(0);
+  const isColliding = useRef(false);
+
   const { scene } = useGLTF("/models/drift_car.glb");
 
   const frontLeftWheelRef = useRef<THREE.Object3D | null>(null);
@@ -48,60 +53,97 @@ export function DriftCar({ actionState }: DriftCarProps) {
     if (!carGroupRef.current) return;
 
     // -------------------------------------------------------------
-    // 1. FORWARD / BACKWARD ACCELERATION & POSITION CLAMPING
+    // 1. DETERMINE SPEED & STEERING BASED ON COMBINED ACTION STATES
     // -------------------------------------------------------------
     let targetSpeed = 0;
-    if (actionState === "forward") targetSpeed = 4.5; // Move forward (units/sec)
-    if (actionState === "backward") targetSpeed = -3.0; // Move backward (units/sec)
+    let turnInput = 0; // -1 = left, +1 = right
 
-    // Smoothly interpolate current speed towards target speed
+    if (actionState === "forward") targetSpeed = 4.0;
+    else if (actionState === "backward") targetSpeed = -2.5;
+    else if (actionState === "drive_left") {
+      targetSpeed = 3.2;
+      turnInput = 1; // turn left (positive angle delta)
+    } else if (actionState === "drive_right") {
+      targetSpeed = 3.2;
+      turnInput = -1; // turn right
+    } else if (actionState === "reverse_left") {
+      targetSpeed = -2.0;
+      turnInput = -1;
+    } else if (actionState === "reverse_right") {
+      targetSpeed = -2.0;
+      turnInput = 1;
+    }
+
+    // Adjust Yaw (Vehicle Heading Angle) when steering while moving
+    if (turnInput !== 0) {
+      currentYaw.current += turnInput * delta * 2.5;
+    } else if (actionState === "left") {
+      currentYaw.current = THREE.MathUtils.lerp(
+        currentYaw.current,
+        0.4,
+        delta * 4,
+      );
+    } else if (actionState === "right") {
+      currentYaw.current = THREE.MathUtils.lerp(
+        currentYaw.current,
+        -0.4,
+        delta * 4,
+      );
+    }
+
+    // Apply orientation to car group
+    carGroupRef.current.rotation.y = currentYaw.current;
+
+    // Smooth speed interpolation
     currentSpeed.current = THREE.MathUtils.lerp(
       currentSpeed.current,
       targetSpeed,
-      delta * 8,
+      delta * 6,
     );
 
-    // Calculate movement vector based on current car rotation
+    // Calculate movement along car's facing vector
     const forwardVector = new THREE.Vector3(0, 0, 1).applyAxisAngle(
       new THREE.Vector3(0, 1, 0),
-      carGroupRef.current.rotation.y,
+      currentYaw.current,
     );
 
-    // Update car position
+    // Update position
     carGroupRef.current.position.addScaledVector(
       forwardVector,
       currentSpeed.current * delta,
     );
 
-    // HARD BOUNDARY CLAMP: Restrict car inside the tire ring / canvas viewport
-    carGroupRef.current.position.x = THREE.MathUtils.clamp(
-      carGroupRef.current.position.x,
-      BOUNDS.minX,
-      BOUNDS.maxX,
-    );
-    carGroupRef.current.position.z = THREE.MathUtils.clamp(
-      carGroupRef.current.position.z,
-      BOUNDS.minZ,
-      BOUNDS.maxZ,
-    );
-
     // -------------------------------------------------------------
-    // 2. STEERING & DRIFT ORIENTATION
+    // 2. COLLISION DETECTION & SCORE PENALTY
     // -------------------------------------------------------------
-    let targetSteer = 0;
-    let targetYaw = 0;
+    const pos = carGroupRef.current.position;
+    const hitBoundary =
+      pos.x <= BOUNDS.minX ||
+      pos.x >= BOUNDS.maxX ||
+      pos.z <= BOUNDS.minZ ||
+      pos.z >= BOUNDS.maxZ;
 
-    if (actionState === "left") {
-      targetSteer = Math.PI / 4;
-      targetYaw = -0.4;
-    } else if (actionState === "right") {
-      targetSteer = -Math.PI / 4;
-      targetYaw = 0.4;
-    } else if (actionState === "burnout") {
-      targetYaw = Math.sin(Date.now() * 0.02) * 0.08;
+    if (hitBoundary) {
+      if (!isColliding.current) {
+        isColliding.current = true;
+        currentSpeed.current = -currentSpeed.current * 0.5; // Bounce back
+        if (onCollide) onCollide();
+      }
+    } else {
+      isColliding.current = false;
     }
 
-    // Steering wheels
+    // Clamp coordinates strictly inside arena
+    pos.x = THREE.MathUtils.clamp(pos.x, BOUNDS.minX, BOUNDS.maxX);
+    pos.z = THREE.MathUtils.clamp(pos.z, BOUNDS.minZ, BOUNDS.maxZ);
+
+    // -------------------------------------------------------------
+    // 3. FRONT WHEEL STEERING & SPIN ANIMATIONS
+    // -------------------------------------------------------------
+    let targetSteer = turnInput * (Math.PI / 4);
+    if (actionState === "left") targetSteer = Math.PI / 4;
+    if (actionState === "right") targetSteer = -Math.PI / 4;
+
     if (frontLeftWheelRef.current && frontRightWheelRef.current) {
       frontLeftWheelRef.current.rotation.y = THREE.MathUtils.lerp(
         frontLeftWheelRef.current.rotation.y,
@@ -115,31 +157,16 @@ export function DriftCar({ actionState }: DriftCarProps) {
       );
     }
 
-    // Chassis yaw/drift angle
-    carGroupRef.current.rotation.y = THREE.MathUtils.lerp(
-      carGroupRef.current.rotation.y,
-      targetYaw,
-      delta * 5,
-    );
-
-    // -------------------------------------------------------------
-    // 3. WHEEL SPIN ANIMATION
-    // -------------------------------------------------------------
-    // Wheels spin based on actual translational speed or burnout state
     let spinVelocity = currentSpeed.current * 4;
-    if (actionState === "burnout") spinVelocity = 30;
+    if (actionState === "burnout") spinVelocity = 35;
 
-    const wheels = [
+    [
       frontLeftWheelRef.current,
       frontRightWheelRef.current,
       rearLeftWheelRef.current,
       rearRightWheelRef.current,
-    ];
-
-    wheels.forEach((wheel) => {
-      if (wheel) {
-        wheel.rotation.x += delta * spinVelocity;
-      }
+    ].forEach((wheel) => {
+      if (wheel) wheel.rotation.x += delta * spinVelocity;
     });
   });
 

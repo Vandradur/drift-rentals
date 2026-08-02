@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, Suspense } from "react";
+import { useState, useRef, useEffect, Suspense } from "react";
 import { Canvas } from "@react-three/fiber";
 import {
   Environment,
@@ -10,47 +10,83 @@ import {
 } from "@react-three/drei";
 import { DriftCar, ActionState } from "./DriftCar";
 import { TireBarrierRing } from "./TireBarrierRing";
-import { RotateCcw, Flame, RotateCw, ArrowUp, ArrowDown } from "lucide-react";
+import {
+  RotateCcw,
+  Flame,
+  RotateCw,
+  ArrowUp,
+  ArrowDown,
+  ShieldAlert,
+} from "lucide-react";
 import { soundManager } from "@/lib/audio";
 
 export default function DriftHeaderCanvas() {
+  const [score, setScore] = useState(1000);
   const [actionState, setActionState] = useState<ActionState>("idle");
+  const pressedKeys = useRef<Set<string>>(new Set());
 
-  const handleLeftStart = () => {
-    setActionState("left");
-    soundManager.playSkid();
-  };
+  // Derive state from active key/button combinations
+  const updateActionState = () => {
+    const keys = pressedKeys.current;
+    const drive = keys.has("drive");
+    const reverse = keys.has("reverse");
+    const left = keys.has("left");
+    const right = keys.has("right");
+    const burnout = keys.has("burnout");
 
-  const handleRightStart = () => {
-    setActionState("right");
-    soundManager.playSkid();
-  };
+    if (burnout) return setActionState("burnout");
+    if (drive && left) return setActionState("drive_left");
+    if (drive && right) return setActionState("drive_right");
+    if (reverse && left) return setActionState("reverse_left");
+    if (reverse && right) return setActionState("reverse_right");
+    if (drive) return setActionState("forward");
+    if (reverse) return setActionState("backward");
+    if (left) return setActionState("left");
+    if (right) return setActionState("right");
 
-  const handleBurnoutStart = () => {
-    setActionState("burnout");
-    soundManager.playRev();
-  };
-
-  const handleForwardStart = () => {
-    setActionState("forward");
-    soundManager.playRev();
-  };
-
-  const handleBackwardStart = () => {
-    setActionState("backward");
-    soundManager.playRev();
-  };
-
-  const handleActionEnd = () => {
     setActionState("idle");
   };
 
+  const handlePressStart = (key: string) => {
+    pressedKeys.current.add(key);
+    updateActionState();
+    if (key === "left" || key === "right") soundManager.playSkid();
+    if (key === "drive" || key === "burnout") soundManager.playRev();
+  };
+
+  const handlePressEnd = (key: string) => {
+    pressedKeys.current.delete(key);
+    updateActionState();
+  };
+
+  const handleCollision = () => {
+    setScore((prev) => Math.max(0, prev - 50));
+    // Optional haptic vibration for mobile devices
+    if (typeof window !== "undefined" && navigator.vibrate) {
+      navigator.vibrate(100);
+    }
+  };
+
   return (
-    <div className="relative w-full h-[85vh] bg-[#0a0a0f] overflow-hidden border-b border-red-900/30">
+    <div className="relative w-full h-[60vh] sm:h-[75vh] md:h-[85vh] bg-[#0a0a0f] overflow-hidden border-b border-red-900/30 touch-pan-y">
+      {/* HUD Score Header */}
+      <div className="absolute top-6 left-6 z-20 flex items-center gap-3 bg-black/70 backdrop-blur-md px-4 py-2 rounded-xl border border-red-500/30">
+        <ShieldAlert size={18} className="text-red-500" />
+        <div className="flex flex-col">
+          <span className="text-[10px] uppercase font-bold text-gray-400 tracking-wider">
+            DRIFT SCORE
+          </span>
+          <span className="text-lg font-black font-mono text-red-400">
+            {score.toLocaleString()} PTS
+          </span>
+        </div>
+      </div>
+
       {/* 3D Canvas */}
       <Canvas
         camera={{ position: [0, 2.5, 6], fov: 45 }}
         gl={{ antialias: true, powerPreference: "high-performance" }}
+        style={{ touchAction: "pan-y" }}
       >
         <color attach="background" args={["#0a0a0f"]} />
 
@@ -77,16 +113,12 @@ export default function DriftHeaderCanvas() {
           />
           <pointLight position={[0, 3, 0]} intensity={3} color="#ffffff" />
 
-          {/* Environment Lighting */}
           <Environment preset="city" />
 
-          {/* Low-poly / Custom Drift Car */}
-          <DriftCar actionState={actionState} />
+          <DriftCar actionState={actionState} onCollide={handleCollision} />
 
-          {/* Surrounding Tire Barrier Ring */}
           <TireBarrierRing count={10} radius={3.8} />
 
-          {/* Floor Shadow */}
           <ContactShadows
             position={[0, -0.01, 0]}
             opacity={0.7}
@@ -105,61 +137,76 @@ export default function DriftHeaderCanvas() {
         </Suspense>
       </Canvas>
 
-      {/* Arcade Drift Control Interface */}
-      <div className="absolute bottom-8 left-1/2 -translate-x-1/2 flex items-center gap-3 z-10 bg-black/60 backdrop-blur-md p-3 rounded-2xl border border-red-500/30 shadow-2xl flex-wrap justify-center">
-        {/* Drive Forward */}
+      {/* Arcade Drift Controls (Multi-touch Enabled) */}
+      <div className="absolute bottom-4 sm:bottom-8 left-1/2 -translate-x-1/2 flex items-center gap-2 sm:gap-3 z-10 bg-black/70 backdrop-blur-md p-2.5 sm:p-3 rounded-2xl border border-red-500/30 shadow-2xl flex-wrap justify-center max-w-[95vw]">
+        {/* Drive */}
         <button
-          onMouseDown={handleForwardStart}
-          onMouseUp={handleActionEnd}
-          onTouchStart={handleForwardStart}
-          onTouchEnd={handleActionEnd}
-          className="flex items-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-green-700 hover:from-emerald-500 hover:to-green-600 text-white font-black text-xs uppercase tracking-wider transition-all transform active:scale-95 shadow-lg shadow-emerald-900/40"
+          onMouseDown={() => handlePressStart("drive")}
+          onMouseUp={() => handlePressEnd("drive")}
+          onTouchStart={(e) => {
+            e.preventDefault();
+            handlePressStart("drive");
+          }}
+          onTouchEnd={() => handlePressEnd("drive")}
+          className="flex items-center gap-1.5 px-3.5 sm:px-5 py-2.5 sm:py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-green-700 text-white font-black text-[11px] sm:text-xs uppercase tracking-wider transition-all transform active:scale-95 shadow-md shadow-emerald-900/40 select-none"
         >
-          <ArrowUp size={16} /> Drive
+          <ArrowUp size={15} /> Drive
         </button>
 
-        {/* Slide Left */}
+        {/* Turn Left */}
         <button
-          onMouseDown={handleLeftStart}
-          onMouseUp={handleActionEnd}
-          onTouchStart={handleLeftStart}
-          onTouchEnd={handleActionEnd}
-          className="flex items-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-red-600 to-red-800 hover:from-red-500 hover:to-red-700 text-white font-black text-xs uppercase tracking-wider transition-all transform active:scale-95 shadow-lg shadow-red-900/40"
+          onMouseDown={() => handlePressStart("left")}
+          onMouseUp={() => handlePressEnd("left")}
+          onTouchStart={(e) => {
+            e.preventDefault();
+            handlePressStart("left");
+          }}
+          onTouchEnd={() => handlePressEnd("left")}
+          className="flex items-center gap-1.5 px-3.5 sm:px-5 py-2.5 sm:py-3 rounded-xl bg-gradient-to-r from-red-600 to-red-800 text-white font-black text-[11px] sm:text-xs uppercase tracking-wider transition-all transform active:scale-95 shadow-md shadow-red-900/40 select-none"
         >
-          <RotateCcw size={16} /> Slide Left
+          <RotateCcw size={15} /> Left
         </button>
 
         {/* Burnout */}
         <button
-          onMouseDown={handleBurnoutStart}
-          onMouseUp={handleActionEnd}
-          onTouchStart={handleBurnoutStart}
-          onTouchEnd={handleActionEnd}
-          className="flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-black font-black text-xs uppercase tracking-wider transition-all transform active:scale-95 shadow-lg shadow-orange-900/40"
+          onMouseDown={() => handlePressStart("burnout")}
+          onMouseUp={() => handlePressEnd("burnout")}
+          onTouchStart={(e) => {
+            e.preventDefault();
+            handlePressStart("burnout");
+          }}
+          onTouchEnd={() => handlePressEnd("burnout")}
+          className="flex items-center gap-1.5 px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 text-black font-black text-[11px] sm:text-xs uppercase tracking-wider transition-all transform active:scale-95 shadow-md shadow-orange-900/40 select-none"
         >
-          <Flame size={16} /> Burnout
+          <Flame size={15} /> Burnout
         </button>
 
-        {/* Slide Right */}
+        {/* Turn Right */}
         <button
-          onMouseDown={handleRightStart}
-          onMouseUp={handleActionEnd}
-          onTouchStart={handleRightStart}
-          onTouchEnd={handleActionEnd}
-          className="flex items-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-red-600 to-red-800 hover:from-red-500 hover:to-red-700 text-white font-black text-xs uppercase tracking-wider transition-all transform active:scale-95 shadow-lg shadow-red-900/40"
+          onMouseDown={() => handlePressStart("right")}
+          onMouseUp={() => handlePressEnd("right")}
+          onTouchStart={(e) => {
+            e.preventDefault();
+            handlePressStart("right");
+          }}
+          onTouchEnd={() => handlePressEnd("right")}
+          className="flex items-center gap-1.5 px-3.5 sm:px-5 py-2.5 sm:py-3 rounded-xl bg-gradient-to-r from-red-600 to-red-800 text-white font-black text-[11px] sm:text-xs uppercase tracking-wider transition-all transform active:scale-95 shadow-md shadow-red-900/40 select-none"
         >
-          Slide Right <RotateCw size={16} />
+          Right <RotateCw size={15} />
         </button>
 
         {/* Reverse */}
         <button
-          onMouseDown={handleBackwardStart}
-          onMouseUp={handleActionEnd}
-          onTouchStart={handleBackwardStart}
-          onTouchEnd={handleActionEnd}
-          className="flex items-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-slate-600 to-gray-700 hover:from-slate-500 hover:to-gray-600 text-white font-black text-xs uppercase tracking-wider transition-all transform active:scale-95 shadow-lg shadow-slate-900/40"
+          onMouseDown={() => handlePressStart("reverse")}
+          onMouseUp={() => handlePressEnd("reverse")}
+          onTouchStart={(e) => {
+            e.preventDefault();
+            handlePressStart("reverse");
+          }}
+          onTouchEnd={() => handlePressEnd("reverse")}
+          className="flex items-center gap-1.5 px-3.5 sm:px-5 py-2.5 sm:py-3 rounded-xl bg-gradient-to-r from-slate-600 to-gray-700 text-white font-black text-[11px] sm:text-xs uppercase tracking-wider transition-all transform active:scale-95 shadow-md shadow-slate-900/40 select-none"
         >
-          <ArrowDown size={16} /> Reverse
+          <ArrowDown size={15} /> Reverse
         </button>
       </div>
     </div>
