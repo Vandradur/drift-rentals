@@ -8,7 +8,9 @@ import {
   OrbitControls,
   Html,
 } from "@react-three/drei";
+import * as THREE from "three";
 import { DriftCar, ActionState } from "./DriftCar";
+import { SmokeParticles } from "./SmokeParticles";
 import { TireBarrierRing } from "./TireBarrierRing";
 import {
   RotateCcw,
@@ -24,8 +26,9 @@ export default function DriftHeaderCanvas() {
   const [score, setScore] = useState(1000);
   const [actionState, setActionState] = useState<ActionState>("idle");
   const pressedKeys = useRef<Set<string>>(new Set());
+  const carRef = useRef<THREE.Group>(null!);
 
-  // Derive state from active key/button combinations
+  // Derive active action state based on combined active keys/buttons
   const updateActionState = () => {
     const keys = pressedKeys.current;
     const drive = keys.has("drive");
@@ -48,10 +51,12 @@ export default function DriftHeaderCanvas() {
   };
 
   const handlePressStart = (key: string) => {
-    pressedKeys.current.add(key);
-    updateActionState();
-    if (key === "left" || key === "right") soundManager.playSkid();
-    if (key === "drive" || key === "burnout") soundManager.playRev();
+    if (!pressedKeys.current.has(key)) {
+      pressedKeys.current.add(key);
+      updateActionState();
+      if (key === "left" || key === "right") soundManager.playSkid();
+      if (key === "drive" || key === "burnout") soundManager.playRev();
+    }
   };
 
   const handlePressEnd = (key: string) => {
@@ -59,9 +64,46 @@ export default function DriftHeaderCanvas() {
     updateActionState();
   };
 
+  // Keyboard Event Listeners (WASD & Arrow Keys)
+  useEffect(() => {
+    const keyMap: Record<string, string> = {
+      KeyW: "drive",
+      ArrowUp: "drive",
+      KeyS: "reverse",
+      ArrowDown: "reverse",
+      KeyA: "left",
+      ArrowLeft: "left",
+      KeyD: "right",
+      ArrowRight: "right",
+      Space: "burnout",
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const mappedKey = keyMap[e.code];
+      if (mappedKey) {
+        if (e.code === "Space") e.preventDefault(); // Prevent page scroll on spacebar
+        handlePressStart(mappedKey);
+      }
+    };
+
+    const handleKeyUp = (e: KeyboardEvent) => {
+      const mappedKey = keyMap[e.code];
+      if (mappedKey) {
+        handlePressEnd(mappedKey);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("keyup", handleKeyUp);
+
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("keyup", handleKeyUp);
+    };
+  }, []);
+
   const handleCollision = () => {
     setScore((prev) => Math.max(0, prev - 50));
-    // Optional haptic vibration for mobile devices
     if (typeof window !== "undefined" && navigator.vibrate) {
       navigator.vibrate(100);
     }
@@ -115,10 +157,20 @@ export default function DriftHeaderCanvas() {
 
           <Environment preset="city" />
 
-          <DriftCar actionState={actionState} onCollide={handleCollision} />
+          {/* Low-poly Drift Car */}
+          <DriftCar
+            actionState={actionState}
+            onCollide={handleCollision}
+            carGroupRef={carRef}
+          />
 
+          {/* Dynamic Wheel Smoke Particles */}
+          <SmokeParticles carRef={carRef} actionState={actionState} />
+
+          {/* Surrounding Tire Barrier Ring */}
           <TireBarrierRing count={10} radius={3.8} />
 
+          {/* Floor Shadow */}
           <ContactShadows
             position={[0, -0.01, 0]}
             opacity={0.7}
