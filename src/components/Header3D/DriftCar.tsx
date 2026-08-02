@@ -4,59 +4,104 @@ import { useRef, useEffect } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
-import { GLTF } from "three-stdlib";
+
+export type ActionState =
+  | "idle"
+  | "left"
+  | "right"
+  | "burnout"
+  | "forward"
+  | "backward";
 
 interface DriftCarProps {
-  actionState: "idle" | "left" | "right" | "burnout";
+  actionState: ActionState;
 }
 
-// Define the shape of your GLTF Result for TypeScript
-type GLTFResult = GLTF & {
-  nodes: {
-    // Replace these keys with your EXACT object names from Blender
-    body?: THREE.Mesh;
-    wheel_fl?: THREE.Mesh; // Front Left
-    wheel_fr?: THREE.Mesh; // Front Right
-    wheel_rl?: THREE.Mesh; // Rear Left
-    wheel_rr?: THREE.Mesh; // Rear Right
-  };
-  materials: {
-    [key: string]: THREE.Material;
-  };
+// Defining Boundary Limits for the Canvas Arena
+const BOUNDS = {
+  minX: -2.5,
+  maxX: 2.5,
+  minZ: -2.0,
+  maxZ: 2.0,
 };
 
 export function DriftCar({ actionState }: DriftCarProps) {
   const carGroupRef = useRef<THREE.Group>(null!);
 
-  // Load the GLB file from public/models/drift_car.glb
-  const { scene, nodes } = useGLTF(
-    "/models/drift_car.glb",
-  ) as unknown as GLTFResult;
+  // Speed and Movement Variables
+  const currentSpeed = useRef(0);
+  const { scene } = useGLTF("/models/drift_car.glb");
 
-  // Wheel Object References extracted directly from the GLTF scene
   const frontLeftWheelRef = useRef<THREE.Object3D | null>(null);
   const frontRightWheelRef = useRef<THREE.Object3D | null>(null);
   const rearLeftWheelRef = useRef<THREE.Object3D | null>(null);
   const rearRightWheelRef = useRef<THREE.Object3D | null>(null);
 
   useEffect(() => {
-    // Assign object references by Blender name or fallback to node search
-    frontLeftWheelRef.current =
-      scene.getObjectByName("wheel_fl") || nodes.wheel_fl || null;
-    frontRightWheelRef.current =
-      scene.getObjectByName("wheel_fr") || nodes.wheel_fr || null;
-    rearLeftWheelRef.current =
-      scene.getObjectByName("wheel_rl") || nodes.wheel_rl || null;
-    rearRightWheelRef.current =
-      scene.getObjectByName("wheel_rr") || nodes.wheel_rr || null;
-  }, [scene, nodes]);
+    frontLeftWheelRef.current = scene.getObjectByName("wheel_fl") || null;
+    frontRightWheelRef.current = scene.getObjectByName("wheel_fr") || null;
+    rearLeftWheelRef.current = scene.getObjectByName("wheel_rl") || null;
+    rearRightWheelRef.current = scene.getObjectByName("wheel_rr") || null;
+  }, [scene]);
 
   useFrame((_, delta) => {
-    // 1. Steering Angle Calculation (Y-axis rotation for front wheels)
-    let targetSteer = 0;
-    if (actionState === "left") targetSteer = Math.PI / 4; // 45 deg left
-    if (actionState === "right") targetSteer = -Math.PI / 4; // 45 deg right
+    if (!carGroupRef.current) return;
 
+    // -------------------------------------------------------------
+    // 1. FORWARD / BACKWARD ACCELERATION & POSITION CLAMPING
+    // -------------------------------------------------------------
+    let targetSpeed = 0;
+    if (actionState === "forward") targetSpeed = 4.5; // Move forward (units/sec)
+    if (actionState === "backward") targetSpeed = -3.0; // Move backward (units/sec)
+
+    // Smoothly interpolate current speed towards target speed
+    currentSpeed.current = THREE.MathUtils.lerp(
+      currentSpeed.current,
+      targetSpeed,
+      delta * 8,
+    );
+
+    // Calculate movement vector based on current car rotation
+    const forwardVector = new THREE.Vector3(0, 0, 1).applyAxisAngle(
+      new THREE.Vector3(0, 1, 0),
+      carGroupRef.current.rotation.y,
+    );
+
+    // Update car position
+    carGroupRef.current.position.addScaledVector(
+      forwardVector,
+      currentSpeed.current * delta,
+    );
+
+    // HARD BOUNDARY CLAMP: Restrict car inside the tire ring / canvas viewport
+    carGroupRef.current.position.x = THREE.MathUtils.clamp(
+      carGroupRef.current.position.x,
+      BOUNDS.minX,
+      BOUNDS.maxX,
+    );
+    carGroupRef.current.position.z = THREE.MathUtils.clamp(
+      carGroupRef.current.position.z,
+      BOUNDS.minZ,
+      BOUNDS.maxZ,
+    );
+
+    // -------------------------------------------------------------
+    // 2. STEERING & DRIFT ORIENTATION
+    // -------------------------------------------------------------
+    let targetSteer = 0;
+    let targetYaw = 0;
+
+    if (actionState === "left") {
+      targetSteer = Math.PI / 4;
+      targetYaw = -0.4;
+    } else if (actionState === "right") {
+      targetSteer = -Math.PI / 4;
+      targetYaw = 0.4;
+    } else if (actionState === "burnout") {
+      targetYaw = Math.sin(Date.now() * 0.02) * 0.08;
+    }
+
+    // Steering wheels
     if (frontLeftWheelRef.current && frontRightWheelRef.current) {
       frontLeftWheelRef.current.rotation.y = THREE.MathUtils.lerp(
         frontLeftWheelRef.current.rotation.y,
@@ -70,10 +115,19 @@ export function DriftCar({ actionState }: DriftCarProps) {
       );
     }
 
-    // 2. Wheel Spin Calculation (X-axis rotation)
-    let spinSpeed = 2; // Ambient slow spin
-    if (actionState === "left" || actionState === "right") spinSpeed = 15;
-    if (actionState === "burnout") spinSpeed = 35; // Fast spin for burnout
+    // Chassis yaw/drift angle
+    carGroupRef.current.rotation.y = THREE.MathUtils.lerp(
+      carGroupRef.current.rotation.y,
+      targetYaw,
+      delta * 5,
+    );
+
+    // -------------------------------------------------------------
+    // 3. WHEEL SPIN ANIMATION
+    // -------------------------------------------------------------
+    // Wheels spin based on actual translational speed or burnout state
+    let spinVelocity = currentSpeed.current * 4;
+    if (actionState === "burnout") spinVelocity = 30;
 
     const wheels = [
       frontLeftWheelRef.current,
@@ -84,34 +138,16 @@ export function DriftCar({ actionState }: DriftCarProps) {
 
     wheels.forEach((wheel) => {
       if (wheel) {
-        // Depending on your Blender export orientation, spin axis might be .x or .z
-        wheel.rotation.x += delta * spinSpeed;
+        wheel.rotation.x += delta * spinVelocity;
       }
     });
-
-    // 3. Chassis Drift Tilt / Angle
-    if (carGroupRef.current) {
-      let targetCarRotation = 0;
-      if (actionState === "left") targetCarRotation = -0.3;
-      if (actionState === "right") targetCarRotation = 0.3;
-      if (actionState === "burnout")
-        targetCarRotation = Math.sin(Date.now() * 0.02) * 0.05;
-
-      carGroupRef.current.rotation.y = THREE.MathUtils.lerp(
-        carGroupRef.current.rotation.y,
-        targetCarRotation,
-        delta * 6,
-      );
-    }
   });
 
   return (
-    <group ref={carGroupRef} position={[0, 0.4, 0]}>
-      {/* Renders the full imported Blender scene */}
+    <group ref={carGroupRef} position={[0, 0, 0]}>
       <primitive object={scene} scale={1} />
     </group>
   );
 }
 
-// Preload the GLB asset to eliminate loading pop-in
 useGLTF.preload("/models/drift_car.glb");
