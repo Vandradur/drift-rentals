@@ -11,6 +11,7 @@ import {
 import * as THREE from "three";
 import { DriftCar, ActionState } from "./DriftCar";
 import { SmokeParticles } from "./SmokeParticles";
+import { SkidMarks } from "./SkidMarks";
 import { TireBarrierRing } from "./TireBarrierRing";
 import {
   RotateCcw,
@@ -180,6 +181,9 @@ export default function DriftHeaderCanvas() {
             />
             {/* Dynamic Wheel Smoke Particles */}
             <SmokeParticles carRef={carRef} actionState={actionState} />
+
+            {/* Dynamic Ground Skid Marks */}
+            <SkidMarks carRef={carRef} actionState={actionState} />
           </group>
 
           {/* Surrounding Tire Barrier Ring */}
@@ -211,7 +215,7 @@ export default function DriftHeaderCanvas() {
         <button
           onMouseDown={() => handlePressStart("drive")}
           onMouseUp={() => handlePressEnd("drive")}
-          className="flex items-center gap-1.5 px-5 py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-green-700 text-white font-black text-xs uppercase tracking-wider transition-all transform active:scale-95 shadow-md shadow-emerald-900/40"
+          className="flex items-center gap-1.5 px-5 py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-green-700 text-white font-black text-xs uppercase tracking-wider transition-all transform active:scale-95 shadow-md shadow-emerald-900/40 select-none"
         >
           <ArrowUp size={15} /> Drive
         </button>
@@ -219,7 +223,7 @@ export default function DriftHeaderCanvas() {
         <button
           onMouseDown={() => handlePressStart("left")}
           onMouseUp={() => handlePressEnd("left")}
-          className="flex items-center gap-1.5 px-5 py-3 rounded-xl bg-gradient-to-r from-red-600 to-red-800 text-white font-black text-xs uppercase tracking-wider transition-all transform active:scale-95 shadow-md shadow-red-900/40"
+          className="flex items-center gap-1.5 px-5 py-3 rounded-xl bg-gradient-to-r from-red-600 to-red-800 text-white font-black text-xs uppercase tracking-wider transition-all transform active:scale-95 shadow-md shadow-red-900/40 select-none"
         >
           <RotateCcw size={15} /> Left
         </button>
@@ -227,7 +231,7 @@ export default function DriftHeaderCanvas() {
         <button
           onMouseDown={() => handlePressStart("burnout")}
           onMouseUp={() => handlePressEnd("burnout")}
-          className="flex items-center gap-1.5 px-6 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 text-black font-black text-xs uppercase tracking-wider transition-all transform active:scale-95 shadow-md shadow-orange-900/40"
+          className="flex items-center gap-1.5 px-6 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 text-black font-black text-xs uppercase tracking-wider transition-all transform active:scale-95 shadow-md shadow-orange-900/40 select-none"
         >
           <Flame size={15} /> Burnout
         </button>
@@ -235,7 +239,7 @@ export default function DriftHeaderCanvas() {
         <button
           onMouseDown={() => handlePressStart("right")}
           onMouseUp={() => handlePressEnd("right")}
-          className="flex items-center gap-1.5 px-5 py-3 rounded-xl bg-gradient-to-r from-red-600 to-red-800 text-white font-black text-xs uppercase tracking-wider transition-all transform active:scale-95 shadow-md shadow-red-900/40"
+          className="flex items-center gap-1.5 px-5 py-3 rounded-xl bg-gradient-to-r from-red-600 to-red-800 text-white font-black text-xs uppercase tracking-wider transition-all transform active:scale-95 shadow-md shadow-red-900/40 select-none"
         >
           Right <RotateCw size={15} />
         </button>
@@ -243,7 +247,7 @@ export default function DriftHeaderCanvas() {
         <button
           onMouseDown={() => handlePressStart("reverse")}
           onMouseUp={() => handlePressEnd("reverse")}
-          className="flex items-center gap-1.5 px-5 py-3 rounded-xl bg-gradient-to-r from-slate-600 to-gray-700 text-white font-black text-xs uppercase tracking-wider transition-all transform active:scale-95 shadow-md shadow-slate-900/40"
+          className="flex items-center gap-1.5 px-5 py-3 rounded-xl bg-gradient-to-r from-slate-600 to-gray-700 text-white font-black text-xs uppercase tracking-wider transition-all transform active:scale-95 shadow-md shadow-slate-900/40 select-none"
         >
           <ArrowDown size={15} /> Reverse
         </button>
@@ -252,7 +256,7 @@ export default function DriftHeaderCanvas() {
       {/* ========================================================= */}
       {/* MOBILE GAMEBOY CONTROLLER INTERFACE (md:hidden)           */}
       {/* ========================================================= */}
-      <div className="md:hidden absolute bottom-4 left-0 right-0 px-4 z-20 flex justify-between items-end pointer-events-none">
+      <div className="md:hidden absolute bottom-4 left-0 right-0 px-4 z-20 flex justify-between items-end pointer-events-none select-none">
         {/* GAMEBOY D-PAD (LEFT SIDE) */}
         <div className="pointer-events-auto relative w-36 h-36 bg-[#181824]/90 backdrop-blur-md rounded-full border border-white/10 p-2 shadow-2xl flex items-center justify-center">
           <div className="relative w-28 h-28 bg-[#0e0e17] rounded-full flex items-center justify-center border border-black/80 shadow-inner">
@@ -319,7 +323,7 @@ export default function DriftHeaderCanvas() {
                 handlePressStart("reverse");
               }}
               onTouchEnd={() => handlePressEnd("reverse")}
-              className="w-13 h-13 w-12 h-12 rounded-full bg-gradient-to-b from-slate-600 to-slate-800 border-2 border-slate-400/30 text-white font-black text-xs flex items-center justify-center shadow-lg active:scale-90 active:from-slate-700 active:to-slate-900 transition-transform"
+              className="w-12 h-12 rounded-full bg-gradient-to-b from-slate-600 to-slate-800 border-2 border-slate-400/30 text-white font-black text-xs flex items-center justify-center shadow-lg active:scale-90 active:from-slate-700 active:to-slate-900 transition-transform"
             >
               B
             </button>
