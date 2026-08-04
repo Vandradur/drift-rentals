@@ -12,11 +12,10 @@ const DriftHeaderCanvas = dynamic(
 export default function Home() {
   return (
     <main className="min-h-screen bg-[#0a0a0f] text-white">
-      {/* 3D Header Section */}
-      <DriftHeaderCanvas />
-
       {/* Fleet Showcase Grid & WhatsApp Booking Component */}
       <CarSelectionGallery />
+      {/* 3D Header Section */}
+      <DriftHeaderCanvas />
     </main>
   );
 }
