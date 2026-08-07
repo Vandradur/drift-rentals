@@ -30,6 +30,9 @@ const BOUNDS = {
   maxZ: 1.9,
 };
 
+// Vertical elevation offset to keep wheels flush with the ground (Y = 0)
+const CAR_HEIGHT_OFFSET = 0.5;
+
 export const DriftCar = forwardRef<THREE.Group, DriftCarProps>(
   ({ actionState, onCollide, carGroupRef }, ref) => {
     const internalCarGroupRef = useRef<THREE.Group>(null!);
@@ -120,6 +123,9 @@ export const DriftCar = forwardRef<THREE.Group, DriftCarProps>(
         currentSpeed.current * delta,
       );
 
+      // Enforce constant vertical offset so wheels touch ground at Y = 0
+      internalCarGroupRef.current.position.y = CAR_HEIGHT_OFFSET;
+
       // -------------------------------------------------------------
       // 2. COLLISION DETECTION & SCORE PENALTY
       // -------------------------------------------------------------
@@ -140,7 +146,7 @@ export const DriftCar = forwardRef<THREE.Group, DriftCarProps>(
         isColliding.current = false;
       }
 
-      // Clamp coordinates strictly inside arena
+      // Clamp horizontal coordinates strictly inside arena
       pos.x = THREE.MathUtils.clamp(pos.x, BOUNDS.minX, BOUNDS.maxX);
       pos.z = THREE.MathUtils.clamp(pos.z, BOUNDS.minZ, BOUNDS.maxZ);
 
@@ -178,7 +184,7 @@ export const DriftCar = forwardRef<THREE.Group, DriftCarProps>(
     });
 
     return (
-      <group ref={internalCarGroupRef} position={[0, 0, 0]}>
+      <group ref={internalCarGroupRef} position={[0, CAR_HEIGHT_OFFSET, 0]}>
         <primitive object={scene} scale={1} />
       </group>
     );

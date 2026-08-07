@@ -32,7 +32,6 @@ export default function DriftHeaderCanvas() {
   const pressedKeys = useRef<Set<string>>(new Set());
   const carRef = useRef<THREE.Group>(null!);
 
-  // Monitor screen size for mobile optimization
   useEffect(() => {
     const checkMobile = () => setIsMobile(window.innerWidth < 768);
     checkMobile();
@@ -40,7 +39,6 @@ export default function DriftHeaderCanvas() {
     return () => window.removeEventListener("resize", checkMobile);
   }, []);
 
-  // Derive active action state based on combined active keys/buttons
   const updateActionState = () => {
     const keys = pressedKeys.current;
     const drive = keys.has("drive");
@@ -76,7 +74,6 @@ export default function DriftHeaderCanvas() {
     updateActionState();
   };
 
-  // Keyboard Event Listeners (WASD & Arrow Keys)
   useEffect(() => {
     const keyMap: Record<string, string> = {
       KeyW: "drive",
@@ -121,7 +118,6 @@ export default function DriftHeaderCanvas() {
     }
   };
 
-  // Mobile scale vs Desktop scale
   const modelScale = isMobile ? 0.75 : 1.0;
 
   return (
@@ -172,26 +168,43 @@ export default function DriftHeaderCanvas() {
 
           <Environment preset="city" />
 
-          {/* Scaled Low-poly Drift Car */}
+          {/* Vehicle & Effects Container */}
           <group scale={modelScale}>
             <DriftCar
               actionState={actionState}
               onCollide={handleCollision}
               carGroupRef={carRef}
             />
-            {/* Dynamic Wheel Smoke Particles */}
             <SmokeParticles carRef={carRef} actionState={actionState} />
-
-            {/* Dynamic Ground Skid Marks */}
             <SkidMarks carRef={carRef} actionState={actionState} />
           </group>
 
           {/* Surrounding Tire Barrier Ring */}
           <TireBarrierRing count={10} radius={3.8} />
 
-          {/* Floor Shadow */}
+          {/* Arena Floor Ground (Flushed at Y = 0) */}
+          <mesh
+            rotation={[-Math.PI / 2, 0, 0]}
+            position={[0, 0, 0]}
+            receiveShadow
+          >
+            <circleGeometry args={[4.2, 64]} />
+            <meshStandardMaterial
+              color="#14141e"
+              roughness={0.4}
+              metalness={0.6}
+            />
+          </mesh>
+
+          {/* Glowing Red Outer Track Ring */}
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.001, 0]}>
+            <ringGeometry args={[3.8, 3.85, 64]} />
+            <meshBasicMaterial color="#ff2244" transparent opacity={0.4} />
+          </mesh>
+
+          {/* Shadow aligned on floor */}
           <ContactShadows
-            position={[0, -0.01, 0]}
+            position={[0, 0.002, 0]}
             opacity={0.7}
             scale={10}
             blur={1.5}
@@ -208,9 +221,7 @@ export default function DriftHeaderCanvas() {
         </Suspense>
       </Canvas>
 
-      {/* ========================================================= */}
-      {/* DESKTOP CONTROLS (< md:hidden)                            */}
-      {/* ========================================================= */}
+      {/* DESKTOP CONTROLS */}
       <div className="hidden md:flex absolute bottom-8 left-1/2 -translate-x-1/2 items-center gap-3 z-10 bg-black/80 backdrop-blur-md p-3 rounded-2xl border border-red-500/30 shadow-2xl">
         <button
           onMouseDown={() => handlePressStart("drive")}
@@ -253,14 +264,11 @@ export default function DriftHeaderCanvas() {
         </button>
       </div>
 
-      {/* ========================================================= */}
-      {/* MOBILE GAMEBOY CONTROLLER INTERFACE (md:hidden)           */}
-      {/* ========================================================= */}
+      {/* MOBILE GAMEBOY CONTROLLER INTERFACE */}
       <div className="md:hidden absolute bottom-4 left-0 right-0 px-4 z-20 flex justify-between items-end pointer-events-none select-none">
-        {/* GAMEBOY D-PAD (LEFT SIDE) */}
+        {/* GAMEBOY D-PAD */}
         <div className="pointer-events-auto relative w-36 h-36 bg-[#181824]/90 backdrop-blur-md rounded-full border border-white/10 p-2 shadow-2xl flex items-center justify-center">
           <div className="relative w-28 h-28 bg-[#0e0e17] rounded-full flex items-center justify-center border border-black/80 shadow-inner">
-            {/* UP / DRIVE */}
             <button
               onTouchStart={(e) => {
                 e.preventDefault();
@@ -272,7 +280,6 @@ export default function DriftHeaderCanvas() {
               <ArrowUp size={16} />
             </button>
 
-            {/* DOWN / REVERSE */}
             <button
               onTouchStart={(e) => {
                 e.preventDefault();
@@ -284,7 +291,6 @@ export default function DriftHeaderCanvas() {
               <ArrowDown size={16} />
             </button>
 
-            {/* LEFT / STEER LEFT */}
             <button
               onTouchStart={(e) => {
                 e.preventDefault();
@@ -296,7 +302,6 @@ export default function DriftHeaderCanvas() {
               <ArrowLeft size={16} />
             </button>
 
-            {/* RIGHT / STEER RIGHT */}
             <button
               onTouchStart={(e) => {
                 e.preventDefault();
@@ -308,14 +313,12 @@ export default function DriftHeaderCanvas() {
               <ArrowRight size={16} />
             </button>
 
-            {/* Center Pivot Axis */}
             <div className="w-5 h-5 bg-[#12121c] rounded-full border border-black/60 shadow-md z-10" />
           </div>
         </div>
 
-        {/* GAMEBOY ACTION BUTTONS A / B (RIGHT SIDE) */}
+        {/* GAMEBOY ACTION BUTTONS */}
         <div className="pointer-events-auto bg-[#181824]/90 backdrop-blur-md rounded-3xl border border-white/10 p-3 shadow-2xl flex items-center gap-3 -rotate-12 transform origin-bottom-right">
-          {/* B BUTTON - REVERSE / BRAKE */}
           <div className="flex flex-col items-center gap-1">
             <button
               onTouchStart={(e) => {
@@ -332,7 +335,6 @@ export default function DriftHeaderCanvas() {
             </span>
           </div>
 
-          {/* A BUTTON - BURNOUT */}
           <div className="flex flex-col items-center gap-1 -mt-4">
             <button
               onTouchStart={(e) => {
