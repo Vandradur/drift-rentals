@@ -30,7 +30,7 @@ const BOUNDS = {
   maxZ: 1.9,
 };
 
-// Vertical elevation offset to keep wheels flush with the ground (Y = 0)
+// Adjust this value down or up (e.g. 0.15–0.22) if you need fine height tweaks
 const CAR_HEIGHT_OFFSET = 0.5;
 
 export const DriftCar = forwardRef<THREE.Group, DriftCarProps>(
@@ -53,6 +53,29 @@ export const DriftCar = forwardRef<THREE.Group, DriftCarProps>(
     const rearRightWheelRef = useRef<THREE.Object3D | null>(null);
 
     useEffect(() => {
+      // 🛠️ FIX BLENDER GLTF ALPHA BUG: Force opaque materials & depth buffer writing
+      scene.traverse((child) => {
+        if ((child as THREE.Mesh).isMesh) {
+          const mesh = child as THREE.Mesh;
+
+          const fixMaterial = (mat: THREE.Material) => {
+            // Keep glass transparent if named, otherwise force opaque & enable depth writing
+            if (!mat.name.toLowerCase().includes("glass")) {
+              mat.transparent = false;
+              mat.depthWrite = true;
+              mat.depthTest = true;
+            }
+          };
+
+          if (Array.isArray(mesh.material)) {
+            mesh.material.forEach(fixMaterial);
+          } else if (mesh.material) {
+            fixMaterial(mesh.material);
+          }
+        }
+      });
+
+      // Map wheel references for animations
       frontLeftWheelRef.current = scene.getObjectByName("wheel_fl") || null;
       frontRightWheelRef.current = scene.getObjectByName("wheel_fr") || null;
       rearLeftWheelRef.current = scene.getObjectByName("wheel_rl") || null;
