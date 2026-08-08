@@ -22,6 +22,7 @@ import {
   ArrowLeft,
   ArrowRight,
   ShieldAlert,
+  Gamepad2,
 } from "lucide-react";
 import { soundManager } from "@/lib/audio";
 
@@ -118,240 +119,261 @@ export default function DriftHeaderCanvas() {
     }
   };
 
-  const modelScale = isMobile ? 0.75 : 1.0;
+  const modelScale = isMobile ? 0.85 : 1.0;
 
   return (
-    <div className="relative w-full h-[65vh] sm:h-[75vh] md:h-[85vh] bg-[#0a0a0f] overflow-hidden border-b border-red-900/30 touch-pan-y select-none">
-      {/* HUD Score Header */}
-      <div className="absolute top-4 left-4 sm:top-6 sm:left-6 z-20 flex items-center gap-3 bg-black/80 backdrop-blur-md px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-xl border border-red-500/30">
-        <ShieldAlert size={16} className="text-red-500" />
-        <div className="flex flex-col">
-          <span className="text-[9px] sm:text-[10px] uppercase font-bold text-gray-400 tracking-wider">
-            DRIFT SCORE
-          </span>
-          <span className="text-base sm:text-lg font-black font-mono text-red-400">
-            {score.toLocaleString()} PTS
-          </span>
+    // Outer section with horizontal side padding so users can freely touch-scroll down the page
+    <section className="w-full py-6 px-3 sm:px-6 md:px-8 bg-[#07070a] flex flex-col items-center justify-center select-none">
+      {/* GAMEBOY CONSOLE SHELL */}
+      <div className="relative w-full max-w-4xl bg-[#12121c] border-2 border-red-900/40 rounded-3xl p-3 sm:p-5 md:p-6 shadow-[0_0_50px_rgba(239,68,68,0.15)] flex flex-col gap-4">
+        {/* CONSOLE TOP BEZEL DECORATION */}
+        <div className="flex items-center justify-between px-2 pt-1 pb-1 border-b border-white/5">
+          <div className="flex items-center gap-2">
+            <span className="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse shadow-[0_0_8px_#ef4444]" />
+            <span className="text-[10px] font-mono font-bold text-gray-400 tracking-widest uppercase flex items-center gap-1.5">
+              <Gamepad2 size={12} className="text-red-400" /> DRIFT-BOY ADVANCE
+            </span>
+          </div>
+
+          {/* HUD SCORE DISPLAY */}
+          <div className="flex items-center gap-2 bg-black/60 px-3 py-1 rounded-lg border border-red-500/30">
+            <ShieldAlert size={13} className="text-red-500" />
+            <span className="text-xs font-black font-mono text-red-400">
+              {score.toLocaleString()} PTS
+            </span>
+          </div>
         </div>
-      </div>
 
-      {/* 3D Canvas */}
-      <Canvas
-        camera={{ position: [0, 2.5, 6], fov: isMobile ? 50 : 45 }}
-        gl={{ antialias: true, powerPreference: "high-performance" }}
-        style={{ touchAction: "pan-y" }}
-      >
-        <color attach="background" args={["#0a0a0f"]} />
-
-        <Suspense
-          fallback={
-            <Html
-              center
-              className="text-red-500 font-mono text-sm animate-pulse"
-            >
-              WARMING ENGINES...
-            </Html>
-          }
-        >
-          <ambientLight intensity={0.5} />
-          <directionalLight
-            position={[5, 8, 5]}
-            intensity={2.5}
-            color="#ff3333"
-          />
-          <directionalLight
-            position={[-5, 5, -5]}
-            intensity={1.5}
-            color="#00d2ff"
-          />
-          <pointLight position={[0, 3, 0]} intensity={3} color="#ffffff" />
-
-          <Environment preset="city" />
-
-          {/* Vehicle & Effects Container */}
-          <group scale={modelScale}>
-            <DriftCar
-              actionState={actionState}
-              onCollide={handleCollision}
-              carGroupRef={carRef}
-            />
-            <SmokeParticles carRef={carRef} actionState={actionState} />
-            <SkidMarks carRef={carRef} actionState={actionState} />
-          </group>
-
-          {/* Surrounding Tire Barrier Ring */}
-          <TireBarrierRing count={10} radius={3.8} />
-
-          {/* Arena Floor Ground (Flushed at Y = 0) */}
-          <mesh
-            rotation={[-Math.PI / 2, 0, 0]}
-            position={[0, 0, 0]}
-            receiveShadow
+        {/* RETRO SCREEN CONTAINER (Aspect Ratio 16:9 / 4:3 for clean bounds) */}
+        <div className="relative w-full aspect-[4/3] sm:aspect-[16/9] bg-[#0a0a0f] rounded-2xl overflow-hidden border-2 border-black shadow-inner">
+          <Canvas
+            camera={{ position: [0, 2.5, 6], fov: isMobile ? 52 : 45 }}
+            gl={{ antialias: true, powerPreference: "high-performance" }}
           >
-            <circleGeometry args={[4.2, 64]} />
-            <meshStandardMaterial
-              color="#14141e"
-              roughness={0.4}
-              metalness={0.6}
-            />
-          </mesh>
+            <color attach="background" args={["#0a0a0f"]} />
 
-          {/* Glowing Red Outer Track Ring */}
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.001, 0]}>
-            <ringGeometry args={[3.8, 3.85, 64]} />
-            <meshBasicMaterial color="#ff2244" transparent opacity={0.4} />
-          </mesh>
-
-          {/* Shadow aligned on floor */}
-          <ContactShadows
-            position={[0, 0.002, 0]}
-            opacity={0.7}
-            scale={10}
-            blur={1.5}
-            far={4}
-            color="#ff0033"
-          />
-
-          <OrbitControls
-            enableZoom={false}
-            enablePan={false}
-            maxPolarAngle={Math.PI / 2.1}
-            minPolarAngle={Math.PI / 4}
-          />
-        </Suspense>
-      </Canvas>
-
-      {/* DESKTOP CONTROLS */}
-      <div className="hidden md:flex absolute bottom-8 left-1/2 -translate-x-1/2 items-center gap-3 z-10 bg-black/80 backdrop-blur-md p-3 rounded-2xl border border-red-500/30 shadow-2xl">
-        <button
-          onMouseDown={() => handlePressStart("drive")}
-          onMouseUp={() => handlePressEnd("drive")}
-          className="flex items-center gap-1.5 px-5 py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-green-700 text-white font-black text-xs uppercase tracking-wider transition-all transform active:scale-95 shadow-md shadow-emerald-900/40 select-none"
-        >
-          <ArrowUp size={15} /> Drive
-        </button>
-
-        <button
-          onMouseDown={() => handlePressStart("left")}
-          onMouseUp={() => handlePressEnd("left")}
-          className="flex items-center gap-1.5 px-5 py-3 rounded-xl bg-gradient-to-r from-red-600 to-red-800 text-white font-black text-xs uppercase tracking-wider transition-all transform active:scale-95 shadow-md shadow-red-900/40 select-none"
-        >
-          <RotateCcw size={15} /> Left
-        </button>
-
-        <button
-          onMouseDown={() => handlePressStart("burnout")}
-          onMouseUp={() => handlePressEnd("burnout")}
-          className="flex items-center gap-1.5 px-6 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 text-black font-black text-xs uppercase tracking-wider transition-all transform active:scale-95 shadow-md shadow-orange-900/40 select-none"
-        >
-          <Flame size={15} /> Burnout
-        </button>
-
-        <button
-          onMouseDown={() => handlePressStart("right")}
-          onMouseUp={() => handlePressEnd("right")}
-          className="flex items-center gap-1.5 px-5 py-3 rounded-xl bg-gradient-to-r from-red-600 to-red-800 text-white font-black text-xs uppercase tracking-wider transition-all transform active:scale-95 shadow-md shadow-red-900/40 select-none"
-        >
-          Right <RotateCw size={15} />
-        </button>
-
-        <button
-          onMouseDown={() => handlePressStart("reverse")}
-          onMouseUp={() => handlePressEnd("reverse")}
-          className="flex items-center gap-1.5 px-5 py-3 rounded-xl bg-gradient-to-r from-slate-600 to-gray-700 text-white font-black text-xs uppercase tracking-wider transition-all transform active:scale-95 shadow-md shadow-slate-900/40 select-none"
-        >
-          <ArrowDown size={15} /> Reverse
-        </button>
-      </div>
-
-      {/* MOBILE GAMEBOY CONTROLLER INTERFACE */}
-      <div className="md:hidden absolute bottom-4 left-0 right-0 px-4 z-20 flex justify-between items-end pointer-events-none select-none">
-        {/* GAMEBOY D-PAD */}
-        <div className="pointer-events-auto relative w-36 h-36 bg-[#181824]/90 backdrop-blur-md rounded-full border border-white/10 p-2 shadow-2xl flex items-center justify-center">
-          <div className="relative w-28 h-28 bg-[#0e0e17] rounded-full flex items-center justify-center border border-black/80 shadow-inner">
-            <button
-              onTouchStart={(e) => {
-                e.preventDefault();
-                handlePressStart("drive");
-              }}
-              onTouchEnd={() => handlePressEnd("drive")}
-              className="absolute top-0 w-9 h-10 bg-[#242436] active:bg-emerald-600 rounded-t-md border-t border-x border-white/10 flex items-center justify-center text-gray-400 active:text-white transition-all active:translate-y-0.5"
+            <Suspense
+              fallback={
+                <Html
+                  center
+                  className="text-red-500 font-mono text-xs sm:text-sm animate-pulse"
+                >
+                  WARMING ENGINES...
+                </Html>
+              }
             >
-              <ArrowUp size={16} />
-            </button>
+              <ambientLight intensity={0.5} />
+              <directionalLight
+                position={[5, 8, 5]}
+                intensity={2.5}
+                color="#ff3333"
+              />
+              <directionalLight
+                position={[-5, 5, -5]}
+                intensity={1.5}
+                color="#00d2ff"
+              />
+              <pointLight position={[0, 3, 0]} intensity={3} color="#ffffff" />
 
-            <button
-              onTouchStart={(e) => {
-                e.preventDefault();
-                handlePressStart("reverse");
-              }}
-              onTouchEnd={() => handlePressEnd("reverse")}
-              className="absolute bottom-0 w-9 h-10 bg-[#242436] active:bg-slate-600 rounded-b-md border-b border-x border-white/10 flex items-center justify-center text-gray-400 active:text-white transition-all active:-translate-y-0.5"
-            >
-              <ArrowDown size={16} />
-            </button>
+              <Environment preset="city" />
 
-            <button
-              onTouchStart={(e) => {
-                e.preventDefault();
-                handlePressStart("left");
-              }}
-              onTouchEnd={() => handlePressEnd("left")}
-              className="absolute left-0 h-9 w-10 bg-[#242436] active:bg-red-600 rounded-l-md border-l border-y border-white/10 flex items-center justify-center text-gray-400 active:text-white transition-all active:translate-x-0.5"
-            >
-              <ArrowLeft size={16} />
-            </button>
+              {/* Vehicle & Effects Container */}
+              <group scale={modelScale}>
+                <DriftCar
+                  actionState={actionState}
+                  onCollide={handleCollision}
+                  carGroupRef={carRef}
+                />
+                <SmokeParticles carRef={carRef} actionState={actionState} />
+                <SkidMarks carRef={carRef} actionState={actionState} />
+              </group>
 
-            <button
-              onTouchStart={(e) => {
-                e.preventDefault();
-                handlePressStart("right");
-              }}
-              onTouchEnd={() => handlePressEnd("right")}
-              className="absolute right-0 h-9 w-10 bg-[#242436] active:bg-red-600 rounded-r-md border-r border-y border-white/10 flex items-center justify-center text-gray-400 active:text-white transition-all active:-translate-x-0.5"
-            >
-              <ArrowRight size={16} />
-            </button>
+              {/* Surrounding Tire Barrier Ring */}
+              <TireBarrierRing count={10} radius={3.8} />
 
-            <div className="w-5 h-5 bg-[#12121c] rounded-full border border-black/60 shadow-md z-10" />
-          </div>
+              {/* Arena Floor Ground */}
+              <mesh
+                rotation={[-Math.PI / 2, 0, 0]}
+                position={[0, 0, 0]}
+                receiveShadow
+              >
+                <circleGeometry args={[4.2, 64]} />
+                <meshStandardMaterial
+                  color="#14141e"
+                  roughness={0.4}
+                  metalness={0.6}
+                />
+              </mesh>
+
+              {/* Glowing Red Outer Track Ring */}
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.001, 0]}>
+                <ringGeometry args={[3.8, 3.85, 64]} />
+                <meshBasicMaterial color="#ff2244" transparent opacity={0.4} />
+              </mesh>
+
+              {/* Floor Shadow */}
+              <ContactShadows
+                position={[0, 0.002, 0]}
+                opacity={0.7}
+                scale={10}
+                blur={1.5}
+                far={4}
+                color="#ff0033"
+              />
+
+              <OrbitControls
+                enableZoom={false}
+                enablePan={false}
+                maxPolarAngle={Math.PI / 2.1}
+                minPolarAngle={Math.PI / 4}
+              />
+            </Suspense>
+          </Canvas>
         </div>
 
-        {/* GAMEBOY ACTION BUTTONS */}
-        <div className="pointer-events-auto bg-[#181824]/90 backdrop-blur-md rounded-3xl border border-white/10 p-3 shadow-2xl flex items-center gap-3 -rotate-12 transform origin-bottom-right">
-          <div className="flex flex-col items-center gap-1">
-            <button
-              onTouchStart={(e) => {
-                e.preventDefault();
-                handlePressStart("reverse");
-              }}
-              onTouchEnd={() => handlePressEnd("reverse")}
-              className="w-12 h-12 rounded-full bg-gradient-to-b from-slate-600 to-slate-800 border-2 border-slate-400/30 text-white font-black text-xs flex items-center justify-center shadow-lg active:scale-90 active:from-slate-700 active:to-slate-900 transition-transform"
-            >
-              B
-            </button>
-            <span className="text-[8px] font-mono font-bold text-gray-400 uppercase tracking-widest rotate-12">
-              REV
-            </span>
+        {/* ========================================================= */}
+        {/* DESKTOP CONTROLS (< md:hidden)                            */}
+        {/* ========================================================= */}
+        <div className="hidden md:flex items-center justify-center gap-3 p-2 bg-[#0e0e17] rounded-xl border border-white/5">
+          <button
+            onMouseDown={() => handlePressStart("drive")}
+            onMouseUp={() => handlePressEnd("drive")}
+            className="flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-gradient-to-r from-emerald-600 to-green-700 text-white font-black text-xs uppercase transition-all active:scale-95 shadow-md shadow-emerald-900/40"
+          >
+            <ArrowUp size={14} /> Drive
+          </button>
+
+          <button
+            onMouseDown={() => handlePressStart("left")}
+            onMouseUp={() => handlePressEnd("left")}
+            className="flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-gradient-to-r from-red-600 to-red-800 text-white font-black text-xs uppercase transition-all active:scale-95 shadow-md shadow-red-900/40"
+          >
+            <RotateCcw size={14} /> Left
+          </button>
+
+          <button
+            onMouseDown={() => handlePressStart("burnout")}
+            onMouseUp={() => handlePressEnd("burnout")}
+            className="flex items-center gap-1.5 px-5 py-2.5 rounded-lg bg-gradient-to-r from-amber-500 to-orange-600 text-black font-black text-xs uppercase transition-all active:scale-95 shadow-md shadow-orange-900/40"
+          >
+            <Flame size={14} /> Burnout
+          </button>
+
+          <button
+            onMouseDown={() => handlePressStart("right")}
+            onMouseUp={() => handlePressEnd("right")}
+            className="flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-gradient-to-r from-red-600 to-red-800 text-white font-black text-xs uppercase transition-all active:scale-95 shadow-md shadow-red-900/40"
+          >
+            Right <RotateCw size={14} />
+          </button>
+
+          <button
+            onMouseDown={() => handlePressStart("reverse")}
+            onMouseUp={() => handlePressEnd("reverse")}
+            className="flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-gradient-to-r from-slate-600 to-gray-700 text-white font-black text-xs uppercase transition-all active:scale-95 shadow-md shadow-slate-900/40"
+          >
+            <ArrowDown size={14} /> Reverse
+          </button>
+        </div>
+
+        {/* ========================================================= */}
+        {/* MOBILE CONTROLLER DECK INTEGRATED INTO CHASSIS (md:hidden) */}
+        {/* ========================================================= */}
+        <div className="md:hidden flex items-center justify-between pt-1 px-1">
+          {/* GAMEBOY D-PAD (LEFT SIDE) */}
+          <div className="relative w-32 h-32 bg-[#0a0a10] rounded-full border border-white/10 p-2 shadow-inner flex items-center justify-center">
+            <div className="relative w-24 h-24 bg-[#141420] rounded-full flex items-center justify-center border border-black/80">
+              {/* UP / DRIVE */}
+              <button
+                onTouchStart={(e) => {
+                  e.preventDefault();
+                  handlePressStart("drive");
+                }}
+                onTouchEnd={() => handlePressEnd("drive")}
+                className="absolute top-0 w-8 h-9 bg-[#242436] active:bg-emerald-600 rounded-t-md border-t border-x border-white/10 flex items-center justify-center text-gray-400 active:text-white transition-all"
+              >
+                <ArrowUp size={14} />
+              </button>
+
+              {/* DOWN / REVERSE */}
+              <button
+                onTouchStart={(e) => {
+                  e.preventDefault();
+                  handlePressStart("reverse");
+                }}
+                onTouchEnd={() => handlePressEnd("reverse")}
+                className="absolute bottom-0 w-8 h-9 bg-[#242436] active:bg-slate-600 rounded-b-md border-b border-x border-white/10 flex items-center justify-center text-gray-400 active:text-white transition-all"
+              >
+                <ArrowDown size={14} />
+              </button>
+
+              {/* LEFT / STEER LEFT */}
+              <button
+                onTouchStart={(e) => {
+                  e.preventDefault();
+                  handlePressStart("left");
+                }}
+                onTouchEnd={() => handlePressEnd("left")}
+                className="absolute left-0 h-8 w-9 bg-[#242436] active:bg-red-600 rounded-l-md border-l border-y border-white/10 flex items-center justify-center text-gray-400 active:text-white transition-all"
+              >
+                <ArrowLeft size={14} />
+              </button>
+
+              {/* RIGHT / STEER RIGHT */}
+              <button
+                onTouchStart={(e) => {
+                  e.preventDefault();
+                  handlePressStart("right");
+                }}
+                onTouchEnd={() => handlePressEnd("right")}
+                className="absolute right-0 h-8 w-9 bg-[#242436] active:bg-red-600 rounded-r-md border-r border-y border-white/10 flex items-center justify-center text-gray-400 active:text-white transition-all"
+              >
+                <ArrowRight size={14} />
+              </button>
+
+              {/* Center Pivot */}
+              <div className="w-4 h-4 bg-[#0a0a10] rounded-full border border-black/60 shadow-md z-10" />
+            </div>
           </div>
 
-          <div className="flex flex-col items-center gap-1 -mt-4">
-            <button
-              onTouchStart={(e) => {
-                e.preventDefault();
-                handlePressStart("burnout");
-              }}
-              onTouchEnd={() => handlePressEnd("burnout")}
-              className="w-12 h-12 rounded-full bg-gradient-to-b from-amber-500 to-orange-700 border-2 border-orange-300/40 text-black font-black text-xs flex items-center justify-center shadow-lg shadow-orange-950/50 active:scale-90 active:from-orange-600 active:to-orange-800 transition-transform"
-            >
-              A
-            </button>
-            <span className="text-[8px] font-mono font-bold text-amber-400 uppercase tracking-widest rotate-12">
-              DRIFT
-            </span>
+          {/* GAMEBOY ACTION BUTTONS (RIGHT SIDE) */}
+          <div className="bg-[#0a0a10] rounded-2xl border border-white/10 p-2.5 flex items-center gap-2.5 -rotate-6 transform">
+            {/* B BUTTON - REVERSE */}
+            <div className="flex flex-col items-center gap-1">
+              <button
+                onTouchStart={(e) => {
+                  e.preventDefault();
+                  handlePressStart("reverse");
+                }}
+                onTouchEnd={() => handlePressEnd("reverse")}
+                className="w-11 h-11 rounded-full bg-gradient-to-b from-slate-600 to-slate-800 border border-slate-400/30 text-white font-black text-xs flex items-center justify-center shadow-lg active:scale-90"
+              >
+                B
+              </button>
+              <span className="text-[7px] font-mono font-bold text-gray-400 uppercase tracking-widest">
+                REV
+              </span>
+            </div>
+
+            {/* A BUTTON - BURNOUT */}
+            <div className="flex flex-col items-center gap-1 -mt-3">
+              <button
+                onTouchStart={(e) => {
+                  e.preventDefault();
+                  handlePressStart("burnout");
+                }}
+                onTouchEnd={() => handlePressEnd("burnout")}
+                className="w-11 h-11 rounded-full bg-gradient-to-b from-amber-500 to-orange-700 border border-orange-300/40 text-black font-black text-xs flex items-center justify-center shadow-lg active:scale-90"
+              >
+                A
+              </button>
+              <span className="text-[7px] font-mono font-bold text-amber-400 uppercase tracking-widest">
+                DRIFT
+              </span>
+            </div>
           </div>
         </div>
       </div>
-    </div>
+    </section>
   );
 }
