@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import CarSelectionGallery from "@/components/Header3D/CarSelectionGallery";
 import DriftHeaderCanvas from "@/components/Header3D/DriftHeaderCanvas";
+import Syn4Logo from "@/components/Header3D/Syn4";
 
 export const metadata: Metadata = {
   title: "Drift Car Rental Dubai | Professional Drift Cars UAE",
@@ -334,6 +335,18 @@ export default function Home() {
         {/* ====================================================== */}
 
         <DriftHeaderCanvas />
+        <div className="mt-12 border-t border-gray-800 pt-6 text-center text-gray-500 text-xs">
+          {" "}
+          <a
+            href="https://www.syntact3.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center justify-center hover:text-pink-300 transition"
+          >
+            <Syn4Logo className="h-3 w-auto" />
+          </a>
+        </div>
+        <div className="pt-6 text-center text-gray-500 text-xs"></div>
       </main>
     </>
   );
